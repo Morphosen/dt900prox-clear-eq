@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEADPHONE LAB CFG 离线提取器</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f4f6f8;
+    color: #1f242b;
+    font: 14px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 980px; margin: 28px auto 44px; padding: 0 18px; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: 24px; margin: 0; font-weight: 600; }
+  h2 { font-size: 16px; margin: 0 0 12px; font-weight: 600; color: #1d2733; }
+  p { margin: 6px 0; }
+  .muted, small { color: #5c6773; }
+  .tag {
+    font-size: 12px;
+    color: #1c5c3b;
+    background: #e7f6ee;
+    border: 1px solid #bfe3cf;
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+  .panel {
+    background: #fff;
+    border: 1px solid #d9dfe6;
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin: 14px 0;
+  }
+  .drop {
+    border: 2px dashed #9eb0c2;
+    border-radius: 8px;
+    background: #f8fafc;
+    text-align: center;
+    padding: 22px 16px;
+    cursor: pointer;
+    transition: background .12s, border-color .12s;
+  }
+  .drop:hover, .drop.over { background: #eaf2fb; border-color: #2d6699; }
+  .drop strong { color: #1e4c77; font-size: 15px; }
+  .drop p { margin: 5px 0 0; font-size: 13px; color: #5c6773; }
+  code {
+    background: #f0f3f6;
+    border: 1px solid #e1e6ec;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: Consolas, Menlo, monospace;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #edf0f3;
+  }
+  label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #36414d; }
+  select {
+    font: inherit;
+    padding: 5px 8px;
+    border: 1px solid #bfc8d2;
+    border-radius: 6px;
+    background: #fff;
+    max-width: 100%;
+  }
+  .error { color: #b42318; background: #fef3f2; border: 1px solid #fecdca; padding: 10px 12px; border-radius: 6px; margin-top: 10px; }
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat {
+    background: #f8fafc;
+    border: 1px solid #e2e7ee;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .stat .k { font-size: 12px; color: #5c6773; }
+  .stat .v { font-size: 16px; font-weight: 600; color: #17202a; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .s { font-size: 11px; color: #6b7682; margin-top: 2px; }
+  .panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .panel-head h2 { margin: 0; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab {
+    font: inherit;
+    font-size: 12px;
+    padding: 5px 10px;
+    border: 1px solid #c7d0da;
+    border-radius: 6px;
+    background: #fff;
+    color: #36414d;
+    cursor: pointer;
+  }
+  .tab:hover { background: #eef4fa; }
+  .tab.active { background: #1e4c77; color: #fff; border-color: #1e4c77; }
+  .chart-wrap { position: relative; width: 100%; height: 320px; }
+  canvas { width: 100%; height: 100%; display: block; border: 1px solid #e5e9ef; border-radius: 6px; background: #fff; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #5c6773;
+  }
+  .dot { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+  .group-label { font-size: 12px; font-weight: 600; color: #4b5563; margin: 12px 0 6px; }
+  .group-label:first-of-type { margin-top: 0; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 8px;
+  }
+  .grid button {
+    font: inherit;
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 1px solid #c5cfda;
+    background: #fff;
+    color: #1e4c77;
+    padding: 9px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background .12s, border-color .12s;
+  }
+  .grid button:hover { background: #eaf2fb; border-color: #7da4c9; }
+  .grid button small { display: block; font-weight: 400; font-size: 12px; margin-top: 2px; color: #5c6773; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #edf0f3; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: #52606e; font-weight: 600; background: #fafbfc; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 14px; color: #2b3a4a; }
+  footer { font-size: 12px; color: #6c7783; margin-top: 16px; line-height: 1.65; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>HEADPHONE LAB CFG 离线提取器</h1>
+      <p class="muted" style="margin:2px 0 0;font-size:13px;">解析 beyerdynamic 出厂校准缓存 · Equalizer APO / 卷积 WAV / CSV / JSON</p>
+    </div>
+    <span class="tag">纯本地离线运行 · 零上传</span>
+  </header>
+
+  <div class="panel">
+    <h2>1. 导入 CFG 文件</h2>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="选择或拖入 CFG 文件">
+      <strong>点击此处选择，或直接拖入 HEADPHONE LAB.cfg</strong>
+      <p>Windows 默认位置：<code>%APPDATA%\Beyerdynamic\HEADPHONE LAB.cfg</code></p>
+      <input id="file" type="file" accept=".cfg,.xml,text/xml,application/xml" hidden>
+    </div>
+    <p id="status" class="muted" role="status" style="margin-top:10px;font-size:13px;">等待导入文件…</p>
+    <div id="errBox" class="error" hidden></div>
+
+    <div id="controls" class="controls" hidden>
+      <label>耳机记录 <select id="entry"></select></label>
+      <label>采样率 <select id="rate">
+        <option value="48000">48000 Hz（默认）</option>
+        <option value="44100">44100 Hz</option>
+        <option value="96000">96000 Hz</option>
+      </select></label>
+      <label title="隐藏界面与导出文件名/JSON 中的完整序列号，方便截图与留档">
+        <input type="checkbox" id="maskSn" checked>
+        隐藏完整序列号
+      </label>
+    </div>
+  </div>
+
+  <div id="results" hidden>
+    <div class="panel">
+      <h2>2. 解码摘要与校验</h2>
+      <div class="stats-row" id="statsRow"></div>
+      <details>
+        <summary>查看原始系数数组明细（6 组字段）</summary>
+        <div style="overflow-x:auto;margin-top:8px;">
+          <table>
+            <thead><tr><th>内部字段</th><th>浮点数量</th><th>最小值</th><th>最大值</th><th>L1 范数</th></tr></thead>
+            <tbody id="fieldTable"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>3. 频响曲线预览</h2>
+        <div class="tabs" id="chartTabs">
+          <button class="tab active" data-mode="unitDev">个体偏差 (vs 参考样机)</button>
+          <button class="tab" data-mode="unitMatch">个体补偿 EQ</button>
+          <button class="tab" data-mode="lrDiff">左右差分 (R − L)</button>
+          <button class="tab" data-mode="factoryEq">完整原厂校准</button>
+          <button class="tab" data-mode="stdEq">官方标准校准</button>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="plot"></canvas></div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="panel">
+      <h2>4. 一键导出</h2>
+
+      <div class="group-label">Equalizer APO 文本配置（65 段左右独立 GraphicEQ，含自动防削波 Preamp）</div>
+      <div class="grid">
+        <button data-out="apo_lr">仅左右声道匹配 TXT<small>0 dB 平均音色变化 · 可安全叠在通用 EQ 上</small></button>
+        <button data-out="apo_unit">仅个体对齐 TXT<small>修平至标准样机 · 适合后续叠加自调 EQ</small></button>
+        <button data-out="apo_full">完整原厂校准 TXT<small>等效 HEADPHONE LAB Factory Calibration</small></button>
+      </div>
+
+      <div class="group-label">卷积脉冲 WAV（双声道 FIR · 安全版 L1 ≤ −1 dBFS，原始版保留未缩放 Float32）</div>
+      <div class="grid">
+        <button data-out="unit24">个体对齐安全版 WAV<small>PCM24 · 512 taps · 统一安全衰减</small></button>
+        <button data-out="full24">完整校准安全版 WAV<small>PCM24 · 4096 taps · 统一安全衰减</small></button>
+        <button data-out="unit32">个体对齐原始 WAV<small>Float32 · 原始系数（研究分析用）</small></button>
+        <button data-out="full32">完整校准原始 WAV<small>Float32 · 原始系数（研究分析用）</small></button>
+      </div>
+
+      <div class="group-label">数据表与研究存档（CSV 含 UTF-8 BOM，Excel 直开不乱码）</div>
+      <div class="grid">
+        <button data-out="response">频响及分解 CSV<small>1001 对数频点 · 完整 / 个体 / 标准 / 差分</small></button>
+        <button data-out="dev">原始 Deviation CSV<small>324 点原始偏差数组 + 对数频率</small></button>
+        <button data-out="coeff">FIR 原始系数 CSV<small>样本索引 + 四组原始浮点 tap</small></button>
+        <button data-out="json">全部解码数据 JSON<small>六组数组 + 元数据（随隐私开关脱敏）</small></button>
+        <button data-out="report">校验报告 TXT<small>增益、分离误差与导出规格汇总</small></button>
+      </div>
+      <p id="downloadStatus" class="muted" role="status" style="margin-top:10px;font-size:13px;"></p>
+    </div>
+
+    <div class="panel">
+      <details open>
+        <summary>5. 关键频点速查表（单位：dB）</summary>
+        <div style="overflow-x:auto;margin-top:10px;">
+          <table id="freqTable"></table>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <footer>
+    解析路径：XML → <code>individualHeadphones.*</code> JSON → JUCE <code>MemoryBlock</code>（字节数.6-bit 低位优先编码）→ 小端 Float32；标准校准 = 完整校准(dB) − 个体匹配(dB)。<br>
+    提示：所有导出均只对应当前单台耳机的出厂测量，仅限本地自用；使用 Equalizer APO 时切勿同时叠加「完整校准」与其他目标 EQ。
+  </footer>
+</main>
+
+<script>
+'use strict';
+(() => {
+  const ALPHABET = '.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+';
+  const KEYS = ['leftCoeffs', 'rightCoeffs', 'leftRawCoeffs', 'rightRawCoeffs', 'leftDeviation', 'rightDeviation'];
+  const WD_KNOTS = [[20, .80], [50, .80], [80, .90], [120, 1.0], [5000, 1.0], [6300, .80], [8000, .50], [10000, .20], [12000, 0], [20000, 0]];
+  const $ = id => document.getElementById(id);
+
+  let entries = [];
+  let current = null;
+  let chartMode = 'unitDev';
+  let hoverFreq = null;
+  const twiddleCache = new Map();
+
+  // ---- 1. Strict JUCE MemoryBlock Base64 decoder ----
+  function decodeJuceFloat32(s) {
+    if (typeof s !== 'string') throw Error('缺少系数编码字符串');
+    const pos = s.indexOf('.');
+    const size = Number(s.slice(0, pos));
+    const enc = s.slice(pos + 1);
+    if (pos < 1 || !Number.isSafeInteger(size) || size <= 0 || size % 4 || size > 16000000 || enc.length !== Math.ceil(size * 8 / 6)) {
+      throw Error('MemoryBlock 长度不合法');
+    }
+    const bytes = new Uint8Array(size);
+    let acc = 0, bits = 0, k = 0;
+    for (let i = 0; i < enc.length; i++) {
+      const n = ALPHABET.indexOf(enc[i]);
+      if (n < 0) throw Error('遇到未知编码字符');
+      acc |= (n << bits);
+      bits += 6;
+      while (bits >= 8) {
+        if (k >= size) throw Error('解码字节溢出');
+        bytes[k++] = acc & 255;
+        acc >>>= 8;
+        bits -= 8;
+      }
+    }
+    if (k !== size || acc !== 0) throw Error('数据长度或填充位校验失败');
+    const dv = new DataView(bytes.buffer);
+    const out = new Float64Array(size / 4);
+    for (let i = 0; i < out.length; i++) {
+      const v = dv.getFloat32(i * 4, true);
+      if (!Number.isFinite(v)) throw Error('包含非有限浮点值');
+      out[i] = v;
+    }
+    return out;
+  }
+
+  function parseCfgXml(xmlText) {
+    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+    if (doc.querySelector('parsererror')) throw Error('XML 解析失败，请确认拖入的是有效的 HEADPHONE LAB.cfg');
+    const list = [];
+    for (const el of doc.querySelectorAll('[name][val]')) {
+      const name = el.getAttribute('name') || '';
+      const val = el.getAttribute('val') || '';
+      if (!name.startsWith('individualHeadphones.') || !val.trim().startsWith('{')) continue;
+      const obj = JSON.parse(val);
+      if (KEYS.every(k => typeof obj[k] === 'string')) list.push(obj);
+    }
+    if (!list.length) throw Error('未在 CFG 中找到已拉取的个体校准记录（individualHeadphones.*）');
+    return list;
+  }
+
+  // ---- 2. Fast precomputed-twiddle radix-2 FFT (65536 pts ~35ms, full DC-Nyquist) ----
+  function getTwiddles(n) {
+    if (twiddleCache.has(n)) return twiddleCache.get(n);
+    const half = n >> 1;
+    const cos = new Float64Array(half);
+    const sin = new Float64Array(half);
+    const ang = -2 * Math.PI / n;
+    for (let i = 0; i < half; i++) {
+      cos[i] = Math.cos(ang * i);
+      sin[i] = Math.sin(ang * i);
+    }
+    const tw = { cos, sin };
+    twiddleCache.set(n, tw);
+    return tw;
+  }
+
+  function fftMagDb(a, n) {
+    const re = new Float64Array(n);
+    const im = new Float64Array(n);
+    re.set(a);
+    for (let i = 1, j = 0; i < n; i++) {
+      let b = n >> 1;
+      for (; j & b; b >>= 1) j ^= b;
+      j ^= b;
+      if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; }
+    }
+    const { cos, sin } = getTwiddles(n);
+    for (let len = 2; len <= n; len <<= 1) {
+      const half = len >> 1;
+      const step = n / len;
+      for (let i = 0; i < n; i += len) {
+        for (let j = 0, twIdx = 0; j < half; j++, twIdx += step) {
+          const k = i + j + half;
+          const c = cos[twIdx], s = sin[twIdx];
+          const tr = re[k] * c - im[k] * s;
+          const ti = re[k] * s + im[k] * c;
+          re[k] = re[i + j] - tr;
+          im[k] = im[i + j] - ti;
+          re[i + j] += tr;
+          im[i + j] += ti;
+        }
+      }
+    }
+    const out = new Float64Array((n >> 1) + 1);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = 20 * Math.log10(Math.max(Math.hypot(re[i], im[i]), 1e-30));
+    }
+    return out;
+  }
+
+  function interpMag(mag, hz, fs, n) {
+    const k = Math.min(mag.length - 1, Math.max(0, hz * n / fs));
+    const i = Math.floor(k);
+    return mag[i] + (mag[Math.min(i + 1, mag.length - 1)] - mag[i]) * (k - i);
+  }
+
+  function arrStats(a) {
+    let min = Infinity, max = -Infinity, l1 = 0;
+    for (let i = 0; i < a.length; i++) {
+      const v = a[i];
+      if (v < min) min = v;
+      if (v > max) max = v;
+      l1 += Math.abs(v);
+    }
+    return { min, max, l1 };
+  }
+
+  function db(v) { return 20 * Math.log10(v); }
+
+  function safeGainL1(l, r) {
+    const n = Math.max(l.length, r.length);
+    const l1 = Math.max(arrStats(l).l1, arrStats(r).l1);
+    if (!l1) return 1;
+    return Math.min(1, (Math.pow(10, -1 / 20) - n / 16777216) / l1);
+  }
+
+  function lrDiffWeight(freq) {
+    if (freq <= WD_KNOTS[0][0]) return WD_KNOTS[0][1];
+    for (let i = 1; i < WD_KNOTS.length; i++) {
+      if (freq <= WD_KNOTS[i][0]) {
+        const [f0, w0] = WD_KNOTS[i - 1], [f1, w1] = WD_KNOTS[i];
+        const t = (Math.log(freq) - Math.log(f0)) / (Math.log(f1) - Math.log(f0));
+        return w0 + t * (w1 - w0);
+      }
+    }
+    return 0;
+  }
+
+  function logSpace(fMin, fMax, count) {
+    const out = new Float64Array(count);
+    const ratio = fMax / fMin;
+    for (let i = 0; i < count; i++) out[i] = fMin * Math.pow(ratio, i / (count - 1));
+    return out;
+  }
+
+  function prepare(obj, fs) {
+    const arrays = Object.fromEntries(KEYS.map(k => [k, decodeJuceFloat32(obj[k])]));
+    for (let i = 0; i < 6; i += 2) {
+      if (arrays[KEYS[i]].length !== arrays[KEYS[i + 1]].length) throw Error('左右声道数组长度不一致');
+    }
+    let n = 65536;
+    const maxLen = Math.max(...KEYS.slice(0, 4).map(k => arrays[k].length));
+    while (n < maxLen * 8) n <<= 1;
+    if (n > 262144) throw Error('FIR 长度超出支持上限');
+
+    const mags = KEYS.slice(0, 4).map(k => fftMagDb(arrays[k], n));
+    const [fl, fr, ul, ur] = mags;
+    let maxStdErr = 0;
+    for (let i = 0; i < fl.length; i++) {
+      const e = Math.abs((fl[i] - ul[i]) - (fr[i] - ur[i]));
+      if (e > maxStdErr) maxStdErr = e;
+    }
+
+    const endF = Math.min(20000, fs / 2);
+    const devN = arrays.leftDeviation.length;
+    const freqsDev = logSpace(20, endF, devN);
+    const m1k = 0.5 * (interpMag(ul, 1000, fs, n) + interpMag(ur, 1000, fs, n));
+    const diff1k = Math.abs(interpMag(ur, 1000, fs, n) - interpMag(ul, 1000, fs, n));
+
+    let maxLrDiff = 0, maxLrFreq = 0;
+    const scanF = logSpace(20, endF, 600);
+    for (let i = 0; i < scanF.length; i++) {
+      const d = Math.abs(interpMag(ur, scanF[i], fs, n) - interpMag(ul, scanF[i], fs, n));
+      if (d > maxLrDiff) { maxLrDiff = d; maxLrFreq = scanF[i]; }
+    }
+    const m200 = 0.5 * (interpMag(ul, 200, fs, n) + interpMag(ur, 200, fs, n));
+    const relDev200 = -(m200 - m1k); // positive means unit has more 200Hz energy than Golden Sample
+
+    return {
+      obj, fs, arrays, n, mags, maxStdErr, m1k, diff1k, maxLrDiff, maxLrFreq, relDev200, freqsDev, endF,
+      safeFull: safeGainL1(arrays.leftCoeffs, arrays.rightCoeffs),
+      safeUnit: safeGainL1(arrays.leftRawCoeffs, arrays.rightRawCoeffs)
+    };
+  }
+
+  function maskSerial(sn) {
+    const s = String(sn || '');
+    if (!s) return '未知';
+    if (!$('maskSn').checked || s.length <= 6) return s;
+    return s.slice(0, 6) + '******';
+  }
+
+  function filePrefix(c) {
+    const cleanModel = (c.obj.name || 'HEADPHONE').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_|_$/g, '');
+    const snPart = (!$('maskSn').checked && c.obj.serialNumber) ? ('_' + c.obj.serialNumber) : '';
+    return `${cleanModel}${snPart}_${c.fs}Hz`;
+  }
+
+  // ---- 3. Charting (HiDPI + 5 modes + hover crosshair) ----
+  function getPlotSpec(c) {
+    const freqs = logSpace(20, c.endF, 500);
+    const [fl, fr, ul, ur] = c.mags;
+    const sample = mag => freqs.map(f => interpMag(mag, f, c.fs, c.n));
+
+    if (chartMode === 'unitDev') {
+      return {
+        freqs: c.freqsDev,
+        yPad: [-3.5, 3.5],
+        series: [
+          { name: '左声道个体偏差 (L)', color: '#1d6fa5', data: c.arrays.leftDeviation },
+          { name: '右声道个体偏差 (R)', color: '#d06224', data: c.arrays.rightDeviation }
+        ]
+      };
+    }
+    if (chartMode === 'unitMatch') {
+      const l = sample(ul), r = sample(ur);
+      const avg = l.map((v, i) => 0.5 * (v + r[i]));
+      return {
+        freqs, yPad: [-3.5, 3.5],
+        series: [
+          { name: '左声道个体补偿 (L)', color: '#1d6fa5', data: l },
+          { name: '右声道个体补偿 (R)', color: '#d06224', data: r },
+          { name: '双声道共有均值', color: '#8a95a5', data: avg, dash: [5, 4] }
+        ]
+      };
+    }
+    if (chartMode === 'lrDiff') {
+      const d = freqs.map(f => interpMag(ur, f, c.fs, c.n) - interpMag(ul, f, c.fs, c.n));
+      return {
+        freqs, yPad: [-1.5, 1.5],
+        series: [{ name: '左右补偿差分 (R − L)', color: '#b45309', data: d }]
+      };
+    }
+    if (chartMode === 'factoryEq') {
+      return {
+        freqs, yPad: [-5, 5],
+        series: [
+          { name: '左声道完整校准 (L)', color: '#1d6fa5', data: sample(fl) },
+          { name: '右声道完整校准 (R)', color: '#d06224', data: sample(fr) }
+        ]
+      };
+    }
+    const std = freqs.map(f => 0.5 * ((interpMag(fl, f, c.fs, c.n) - interpMag(ul, f, c.fs, c.n)) + (interpMag(fr, f, c.fs, c.n) - interpMag(ur, f, c.fs, c.n))));
+    return {
+      freqs, yPad: [-5, 5],
+      series: [{ name: '官方标准样机校准 (Full − Raw)', color: '#197a56', data: std }]
+    };
+  }
+
+  function drawChart() {
+    if (!current) return;
+    const cv = $('plot');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = cv.getBoundingClientRect();
+    if (rect.width < 10) return;
+    cv.width = Math.round(rect.width * dpr);
+    cv.height = Math.round(rect.height * dpr);
+    const ctx = cv.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const W = rect.width, H = rect.height;
+    const pad = { l: 50, r: 18, t: 18, b: 30 };
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+    const spec = getPlotSpec(current);
+    const freqs = spec.freqs;
+    let [yMin, yMax] = spec.yPad;
+    for (const s of spec.series) {
+      for (let i = 0; i < s.data.length; i++) {
+        if (s.data[i] < yMin + 0.3) yMin = Math.floor(s.data[i] - 0.5);
+        if (s.data[i] > yMax - 0.3) yMax = Math.ceil(s.data[i] + 0.5);
+      }
+    }
+
+    const logMin = Math.log10(20), logSpan = Math.log10(current.endF / 20);
+    const xOf = f => pad.l + ((Math.log10(f) - logMin) / logSpan) * pw;
+    const yOf = v => pad.t + (1 - (v - yMin) / (yMax - yMin)) * ph;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = '11px Consolas, monospace';
+
+    // Horizontal grid
+    const yStep = (yMax - yMin) > 8 ? 2 : (yMax - yMin) <= 3.5 ? 0.5 : 1;
+    ctx.textAlign = 'right';
+    for (let d = Math.ceil(yMin / yStep) * yStep; d <= yMax + 1e-6; d += yStep) {
+      const y = yOf(d);
+      const isZero = Math.abs(d) < 1e-6;
+      ctx.strokeStyle = isZero ? '#9aa6b2' : '#edf0f3';
+      ctx.lineWidth = isZero ? 1.4 : 1;
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + pw, y); ctx.stroke();
+      ctx.fillStyle = isZero ? '#2c3744' : '#6b7682';
+      const label = (d > 0 ? '+' : '') + (Number.isInteger(d) ? d : d.toFixed(1)) + ' dB';
+      ctx.fillText(label, pad.l - 6, y + 4);
+    }
+
+    // Vertical grid
+    ctx.textAlign = 'center';
+    for (const f of [20, 30, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) {
+      if (f > current.endF + 1) continue;
+      const x = xOf(f);
+      ctx.strokeStyle = (f === 100 || f === 1000 || f === 10000) ? '#dce2e9' : '#eff2f5';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+      ctx.fillStyle = '#6b7682';
+      ctx.fillText(f >= 1000 ? (f / 1000) + 'k' : String(f), x, H - 10);
+    }
+
+    // Curves
+    for (const s of spec.series) {
+      ctx.save();
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 2;
+      if (s.dash) ctx.setLineDash(s.dash);
+      ctx.beginPath();
+      for (let i = 0; i < freqs.length; i++) {
+        const x = xOf(freqs[i]), y = yOf(s.data[i]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hover crosshair + tooltip
+    if (hoverFreq !== null && hoverFreq >= 20 && hoverFreq <= current.endF) {
+      let idx = 0, best = Infinity;
+      for (let i = 0; i < freqs.length; i++) {
+        const diff = Math.abs(freqs[i] - hoverFreq);
+        if (diff < best) { best = diff; idx = i; }
+      }
+      const hx = xOf(freqs[idx]);
+      ctx.strokeStyle = 'rgba(30, 76, 119, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+
+      const lines = [freqs[idx] >= 1000 ? (freqs[idx] / 1000).toFixed(2) + ' kHz' : freqs[idx].toFixed(1) + ' Hz'];
+      for (const s of spec.series) {
+        const val = s.data[idx];
+        ctx.fillStyle = s.color;
+        ctx.beginPath(); ctx.arc(hx, yOf(val), 3.5, 0, Math.PI * 2); ctx.fill();
+        lines.push(`${s.name.split(' ')[0]}: ${val >= 0 ? '+' : ''}${val.toFixed(2)} dB`);
+      }
+
+      const bw = 166, bh = 14 + lines.length * 16;
+      const bx = (hx + bw + 14 > W) ? (hx - bw - 10) : (hx + 10);
+      const by = pad.t + 8;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.strokeStyle = '#c5cfda';
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.textAlign = 'left';
+      ctx.font = '12px Consolas, monospace';
+      lines.forEach((ln, i) => {
+        ctx.fillStyle = i === 0 ? '#1f242b' : spec.series[i - 1].color;
+        ctx.fillText(ln, bx + 8, by + 15 + i * 16);
+      });
+    }
+
+    $('legend').innerHTML = spec.series.map(s =>
+      `<span><i class="dot" style="background:${s.color}"></i>${s.name}</span>`
+    ).join('') + '<span style="margin-left:auto;">悬停图表可读取精确频点</span>';
+  }
+
+  // ---- 4. Exporters ----
+  function makeCsv(headers, rows) {
+    return '\ufeff' + headers.join(',') + '\r\n' + rows.map(r => r.join(',')).join('\r\n') + '\r\n';
+  }
+
+  function makeWav(l, r, fs, pcm) {
+    const n = Math.max(l.length, r.length);
+    const bps = pcm ? 3 : 4;
+    const g = pcm ? safeGainL1(l, r) : 1;
+    const header = pcm ? 44 : 56;
+    const buf = new ArrayBuffer(header + n * 2 * bps);
+    const v = new DataView(buf);
+    const put = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    put(0, 'RIFF'); v.setUint32(4, buf.byteLength - 8, true); put(8, 'WAVE');
+    put(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, pcm ? 1 : 3, true);
+    v.setUint16(22, 2, true);
+    v.setUint32(24, fs, true);
+    v.setUint32(28, fs * 2 * bps, true);
+    v.setUint16(32, 2 * bps, true);
+    v.setUint16(34, bps * 8, true);
+    let p = 36;
+    if (!pcm) { put(p, 'fact'); v.setUint32(p + 4, 4, true); v.setUint32(p + 8, n, true); p += 12; }
+    put(p, 'data'); v.setUint32(p + 4, n * 2 * bps, true);
+    for (let i = 0; i < n; i++) {
+      for (let ch = 0; ch < 2; ch++) {
+        const x = (ch ? r : l)[i] || 0;
+        const k = header + (i * 2 + ch) * bps;
+        if (pcm) {
+          const s = Math.round(x * g * 8388608);
+          if (s < -8388608 || s > 8388607) throw Error('PCM24 样本溢出');
+          v.setUint8(k, s & 255);
+          v.setUint8(k + 1, (s >> 8) & 255);
+          v.setUint8(k + 2, (s >> 16) & 255);
+        } else {
+          v.setFloat32(k, x, true);
+        }
+      }
+    }
+    return { buf, g };
+  }
+
+  function makeApo(c, mode) {
+    const freqs = logSpace(20, c.endF, 65);
+    const [fl, fr, ul, ur] = c.mags;
+    const lG = new Float64Array(65), rG = new Float64Array(65);
+    let title, suffix;
+    if (mode === 'apo_lr') {
+      for (let i = 0; i < 65; i++) {
+        const hd = 0.5 * (interpMag(ur, freqs[i], c.fs, c.n) - interpMag(ul, freqs[i], c.fs, c.n)) * lrDiffWeight(freqs[i]);
+        lG[i] = -hd; rG[i] = +hd;
+      }
+      title = 'L/R Differential Channel Matching ONLY (0 dB average tonal change)';
+      suffix = 'EqualizerAPO_LR_Match_Only.txt';
+    } else if (mode === 'apo_unit') {
+      for (let i = 0; i < 65; i++) { lG[i] = interpMag(ul, freqs[i], c.fs, c.n); rG[i] = interpMag(ur, freqs[i], c.fs, c.n); }
+      title = 'Unit-to-Golden-Sample Matching ONLY';
+      suffix = 'EqualizerAPO_UnitMatch_Only.txt';
+    } else {
+      for (let i = 0; i < 65; i++) { lG[i] = interpMag(fl, freqs[i], c.fs, c.n); rG[i] = interpMag(fr, freqs[i], c.fs, c.n); }
+      title = 'Full Factory Calibration (beyerdynamic Studio Sound Profile)';
+      suffix = 'EqualizerAPO_FactoryCalibration.txt';
+    }
+    let maxG = -999;
+    for (let i = 0; i < 65; i++) maxG = Math.max(maxG, lG[i], rG[i]);
+    const preamp = maxG > 0 ? -(Math.ceil((maxG + 0.2) * 10) / 10) : 0;
+    const fmt = g => 'GraphicEQ: ' + Array.from(freqs, (f, i) => `${f.toFixed(1)} ${g[i].toFixed(2)}`).join('; ');
+    const text = [
+      `# ${c.obj.name || 'Headphone'} (${maskSerial(c.obj.serialNumber)}) - ${title}`,
+      `Preamp: ${preamp.toFixed(1)} dB`,
+      'Channel: L', fmt(lG),
+      'Channel: R', fmt(rG),
+      'Channel: all', ''
+    ].join('\r\n');
+    return { filename: `${filePrefix(c)}_${suffix}`, data: text, type: 'text/plain;charset=utf-8', msg: `；Preamp ${preamp.toFixed(1)} dB` };
+  }
+
+  function buildExport(kind, c) {
+    const a = c.arrays, pre = filePrefix(c);
+    if (kind.startsWith('apo_')) return makeApo(c, kind);
+    if (['full32', 'unit32', 'full24', 'unit24'].includes(kind)) {
+      const isUnit = kind.startsWith('unit'), isPcm = kind.endsWith('24');
+      const res = makeWav(isUnit ? a.leftRawCoeffs : a.leftCoeffs, isUnit ? a.rightRawCoeffs : a.rightCoeffs, c.fs, isPcm);
+      return {
+        filename: `${pre}_${isUnit ? 'UnitMatch' : 'FactoryCal'}_${isPcm ? 'Safe_PCM24' : 'Raw_Float32'}.wav`,
+        data: res.buf,
+        type: 'audio/wav',
+        msg: isPcm ? `；统一安全衰减 ${db(res.g).toFixed(2)} dB (L1 ≤ -1 dBFS)` : '；原始未缩放 Float32 系数'
+      };
+    }
+    if (kind === 'response') {
+      const freqs = logSpace(20, c.endF, 1001);
+      const [fl, fr, ul, ur] = c.mags;
+      const rows = Array.from(freqs, f => {
+        const fa = interpMag(fl, f, c.fs, c.n), fb = interpMag(fr, f, c.fs, c.n);
+        const ua = interpMag(ul, f, c.fs, c.n), ub = interpMag(ur, f, c.fs, c.n);
+        const m = 0.5 * (ua + ub);
+        return [f.toFixed(2), fa.toFixed(4), fb.toFixed(4), ua.toFixed(4), ub.toFixed(4),
+          (fa - ua).toFixed(4), (fb - ub).toFixed(4), m.toFixed(4), (m - c.m1k).toFixed(4),
+          (ua - m).toFixed(4), (ub - m).toFixed(4), (ub - ua).toFixed(4), (-ua).toFixed(4), (-ub).toFixed(4)];
+      });
+      return {
+        filename: `${pre}_frequency_response.csv`,
+        data: makeCsv(['Hz', 'factory_L_dB', 'factory_R_dB', 'unitMatch_L_dB', 'unitMatch_R_dB', 'standard_L_dB', 'standard_R_dB',
+          'unit_mean_dB', 'unit_mean_rel1k_dB', 'LR_diff_L_dB', 'LR_diff_R_dB', 'LR_diff_R_minus_L_dB', 'unit_dev_L_dB', 'unit_dev_R_dB'], rows),
+        type: 'text/csv;charset=utf-8',
+        msg: '；1001 频点'
+      };
+    }
+    if (kind === 'dev') {
+      const n = a.leftDeviation.length;
+      const rows = Array.from({ length: n }, (_, i) => [i, c.freqsDev[i].toFixed(2), a.leftDeviation[i].toFixed(5), a.rightDeviation[i].toFixed(5)]);
+      return {
+        filename: `${pre}_deviation.csv`,
+        data: makeCsv(['index', 'log_freq_Hz', 'leftDeviation_dB', 'rightDeviation_dB'], rows),
+        type: 'text/csv;charset=utf-8',
+        msg: `；${n} 点`
+      };
+    }
+    if (kind === 'coeff') {
+      const ks = KEYS.slice(0, 4);
+      const maxLen = Math.max(...ks.map(k => a[k].length));
+      const rows = Array.from({ length: maxLen }, (_, i) => [i, ...ks.map(k => i < a[k].length ? a[k][i] : '')]);
+      return {
+        filename: `${pre}_fir_coefficients.csv`,
+        data: makeCsv(['sample_index', ...ks], rows),
+        type: 'text/csv;charset=utf-8',
+        msg: `；${maxLen} 行`
+      };
+    }
+    if (kind === 'json') {
+      const meta = Object.fromEntries(Object.entries(c.obj).filter(([k]) => !KEYS.includes(k)));
+      if ($('maskSn').checked && meta.serialNumber) meta.serialNumber = maskSerial(meta.serialNumber);
+      const payload = { metadata: meta, sampleRateHz: c.fs, arrays: Object.fromEntries(KEYS.map(k => [k, Array.from(a[k])])) };
+      return {
+        filename: `${pre}_decoded.json`,
+        data: JSON.stringify(payload, null, 2),
+        type: 'application/json;charset=utf-8',
+        msg: $('maskSn').checked ? '；序列号已脱敏' : '；含完整序列号'
+      };
+    }
+    const text = [
+      'HEADPHONE LAB CFG 离线提取校验报告',
+      `型号: ${c.obj.name || '未知'}`,
+      `序列号: ${maskSerial(c.obj.serialNumber)}`,
+      `生产年份: ${c.obj.productionDate ?? '未知'}`,
+      `采样率: ${c.fs} Hz`,
+      `标准校准 L/R 最大分离误差 (DC–Nyquist): ${c.maxStdErr.toExponential(4)} dB`,
+      `1 kHz 左右声道差: ${c.diff1k.toFixed(3)} dB`,
+      `全频最大左右声道差: ${c.maxLrDiff.toFixed(3)} dB @ ${Math.round(c.maxLrFreq)} Hz`,
+      `200 Hz 相对个体偏差 (以 1 kHz 对齐): ${(c.relDev200 >= 0 ? '+' : '') + c.relDev200.toFixed(3)} dB`,
+      `完整校准 PCM24 安全衰减 (L1 ≤ -1 dBFS): ${db(c.safeFull).toFixed(3)} dB`,
+      `个体对齐 PCM24 安全衰减 (L1 ≤ -1 dBFS): ${db(c.safeUnit).toFixed(3)} dB`,
+      ...KEYS.map(k => `${k}: ${a[k].length} Float32`)
+    ].join('\r\n');
+    return { filename: `${pre}_report.txt`, data: text, type: 'text/plain;charset=utf-8', msg: '' };
+  }
+
+  function triggerDownload(kind) {
+    if (!current) return;
+    try {
+      const o = buildExport(kind, current);
+      const url = URL.createObjectURL(new Blob([o.data], { type: o.type }));
+      const link = document.createElement('a');
+      link.href = url; link.download = o.filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      $('downloadStatus').textContent = '已导出：' + o.filename + o.msg;
+    } catch (e) {
+      $('downloadStatus').textContent = '导出失败：' + e.message;
+    }
+  }
+
+  // ---- 5. Rendering ----
+  function render() {
+    if (!entries.length) return;
+    $('errBox').hidden = true;
+    try {
+      const t0 = performance.now();
+      current = prepare(entries[+$('entry').value], +$('rate').value);
+      const ms = (performance.now() - t0).toFixed(0);
+      $('results').hidden = false;
+
+      // Update dropdown labels according to mask toggle
+      Array.from($('entry').options).forEach((opt, i) => {
+        opt.textContent = `${entries[i].name || '未知'} / ${maskSerial(entries[i].serialNumber)}`;
+      });
+
+      const c = current;
+      const bStr = (c.relDev200 >= 0 ? '+' : '') + c.relDev200.toFixed(2) + ' dB';
+      $('statsRow').innerHTML = `
+        <div class="stat"><div class="k">型号 / 序列号</div><div class="v">${c.obj.name || '未知'}</div><div class="s">S/N: ${maskSerial(c.obj.serialNumber)} · ${c.obj.productionDate ?? '未知'}年</div></div>
+        <div class="stat"><div class="k">左右单元配对</div><div class="v">1 kHz 差 ${c.diff1k.toFixed(2)} dB</div><div class="s">全频最大 ${c.maxLrDiff.toFixed(2)} dB @ ${Math.round(c.maxLrFreq)} Hz</div></div>
+        <div class="stat"><div class="k">200 Hz 个体偏差</div><div class="v">${bStr}</div><div class="s">以 1 kHz 归一化，相对官方标准样机</div></div>
+        <div class="stat"><div class="k">全频分离校验</div><div class="v">${c.maxStdErr.toExponential(1)} dB</div><div class="s">PCM24 安全衰减：完整 ${db(c.safeFull).toFixed(1)} / 个体 ${db(c.safeUnit).toFixed(1)} dB</div></div>
+      `;
+
+      // Field table
+      const tb = $('fieldTable');
+      tb.replaceChildren();
+      for (const k of KEYS) {
+        const s = arrStats(c.arrays[k]);
+        const tr = document.createElement('tr');
+        [k, c.arrays[k].length, s.min.toFixed(6), s.max.toFixed(6), s.l1.toFixed(4)].forEach(val => {
+          const td = document.createElement('td'); td.textContent = val; tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      }
+
+      // Summary frequency table
+      const keyF = [20, 50, 100, 200, 300, 500, 1000, 2000, 3000, 4000, 5000, 6300, 8000, 10000, 15000, 20000].filter(f => f <= c.endF);
+      const [fl, fr, ul, ur] = c.mags;
+      const fmt = v => (v >= 0 ? '+' : '') + v.toFixed(2);
+      let html = '<thead><tr><th>频率</th><th>个体偏差 L</th><th>个体偏差 R</th><th>个体对齐 L</th><th>个体对齐 R</th><th>左右差分 (R−L)</th><th>完整校准 L</th><th>完整校准 R</th><th>标准校准</th></tr></thead><tbody>';
+      for (const f of keyF) {
+        const fa = interpMag(fl, f, c.fs, c.n), fb = interpMag(fr, f, c.fs, c.n);
+        const ua = interpMag(ul, f, c.fs, c.n), ub = interpMag(ur, f, c.fs, c.n);
+        const std = 0.5 * ((fa - ua) + (fb - ub));
+        html += `<tr><td>${f >= 1000 ? (f / 1000) + ' kHz' : f + ' Hz'}</td><td>${fmt(-ua)}</td><td>${fmt(-ub)}</td><td>${fmt(ua)}</td><td>${fmt(ub)}</td><td>${fmt(ub - ua)}</td><td>${fmt(fa)}</td><td>${fmt(fb)}</td><td>${fmt(std)}</td></tr>`;
+      }
+      $('freqTable').innerHTML = html + '</tbody>';
+
+      drawChart();
+      $('status').textContent = `解析成功（${entries.length} 条记录，耗时 ${ms} ms）。`;
+    } catch (e) {
+      current = null;
+      $('results').hidden = true;
+      $('errBox').textContent = '解析失败：' + e.message;
+      $('errBox').hidden = false;
+    }
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    $('errBox').hidden = true;
+    try {
+      if (file.size > 32000000) throw Error('文件超过 32 MB');
+      entries = parseCfgXml(await file.text());
+      const sel = $('entry');
+      sel.replaceChildren();
+      entries.forEach((o, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = `${o.name || '未知'} / ${maskSerial(o.serialNumber)}`;
+        sel.appendChild(opt);
+      });
+      $('controls').hidden = false;
+      render();
+    } catch (e) {
+      current = null;
+      $('controls').hidden = true;
+      $('results').hidden = true;
+      $('errBox').textContent = e.message;
+      $('errBox').hidden = false;
+    }
+  }
+
+  // ---- 6. Events ----
+  const drop = $('drop'), fileInput = $('file');
+  drop.addEventListener('click', e => { if (e.target !== fileInput) fileInput.click(); });
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  fileInput.addEventListener('change', e => loadFile(e.target.files[0]));
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('over');
+    if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+  });
+
+  $('entry').addEventListener('change', render);
+  $('rate').addEventListener('change', render);
+  $('maskSn').addEventListener('change', render);
+
+  $('chartTabs').addEventListener('click', e => {
+    const btn = e.target.closest('.tab');
+    if (!btn) return;
+    $('chartTabs').querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    chartMode = btn.dataset.mode;
+    drawChart();
+  });
+
+  const cv = $('plot');
+  cv.addEventListener('mousemove', e => {
+    if (!current) return;
+    const rect = cv.getBoundingClientRect();
+    const t = (e.clientX - rect.left - 50) / (rect.width - 68);
+    hoverFreq = (t >= 0 && t <= 1) ? 20 * Math.pow(current.endF / 20, t) : null;
+    drawChart();
+  });
+  cv.addEventListener('mouseleave', () => { hoverFreq = null; drawChart(); });
+  window.addEventListener('resize', drawChart);
+
+  document.querySelectorAll('[data-out]').forEach(btn =>
+    btn.addEventListener('click', () => triggerDownload(btn.dataset.out))
+  );
+})();
+</script>
+</body>
+</html>
