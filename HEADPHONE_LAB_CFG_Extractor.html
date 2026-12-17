@@ -473,11 +473,19 @@
     };
   }
 
-  function maskSerial(sn) {
-    const s = String(sn || '');
+  function maskSerial(sn, partNumber = '') {
+    const s = String(sn ?? '').trim();
     if (!s) return '未知';
-    if (!$('maskSn').checked || s.length <= 6) return s;
-    return s.slice(0, 6) + '******';
+    if (!$('maskSn').checked) return s;
+    const pn = String(partNumber ?? '').trim();
+    if (pn && s.startsWith(pn) && s.length > pn.length) {
+      return pn + '*'.repeat(s.length - pn.length);
+    }
+    return '*'.repeat(Math.max(6, s.length));
+  }
+
+  function escHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   }
 
   function filePrefix(c) {
@@ -718,7 +726,7 @@
     const preamp = maxG > 0 ? -(Math.ceil((maxG + 0.2) * 10) / 10) : 0;
     const fmt = g => 'GraphicEQ: ' + Array.from(freqs, (f, i) => `${f.toFixed(1)} ${g[i].toFixed(2)}`).join('; ');
     const text = [
-      `# ${c.obj.name || 'Headphone'} (${maskSerial(c.obj.serialNumber)}) - ${title}`,
+      `# ${c.obj.name || 'Headphone'} (${maskSerial(c.obj.serialNumber, c.obj.partNumber)}) - ${title}`,
       `Preamp: ${preamp.toFixed(1)} dB`,
       'Channel: L', fmt(lG),
       'Channel: R', fmt(rG),
@@ -782,7 +790,9 @@
     }
     if (kind === 'json') {
       const meta = Object.fromEntries(Object.entries(c.obj).filter(([k]) => !KEYS.includes(k)));
-      if ($('maskSn').checked && meta.serialNumber) meta.serialNumber = maskSerial(meta.serialNumber);
+      if ($('maskSn').checked && meta.serialNumber != null && meta.serialNumber !== '') {
+        meta.serialNumber = maskSerial(meta.serialNumber, meta.partNumber);
+      }
       const payload = { metadata: meta, sampleRateHz: c.fs, arrays: Object.fromEntries(KEYS.map(k => [k, Array.from(a[k])])) };
       return {
         filename: `${pre}_decoded.json`,
@@ -794,7 +804,7 @@
     const text = [
       'HEADPHONE LAB CFG 离线提取校验报告',
       `型号: ${c.obj.name || '未知'}`,
-      `序列号: ${maskSerial(c.obj.serialNumber)}`,
+      `序列号: ${maskSerial(c.obj.serialNumber, c.obj.partNumber)}`,
       `生产年份: ${c.obj.productionDate ?? '未知'}`,
       `采样率: ${c.fs} Hz`,
       `标准校准 L/R 最大分离误差 (DC–Nyquist): ${c.maxStdErr.toExponential(4)} dB`,
@@ -837,13 +847,13 @@
 
       // Update dropdown labels according to mask toggle
       Array.from($('entry').options).forEach((opt, i) => {
-        opt.textContent = `${entries[i].name || '未知'} / ${maskSerial(entries[i].serialNumber)}`;
+        opt.textContent = `${entries[i].name || '未知'} / ${maskSerial(entries[i].serialNumber, entries[i].partNumber)}`;
       });
 
       const c = current;
       const bStr = (c.relDev200 >= 0 ? '+' : '') + c.relDev200.toFixed(2) + ' dB';
       $('statsRow').innerHTML = `
-        <div class="stat"><div class="k">型号 / 序列号</div><div class="v">${c.obj.name || '未知'}</div><div class="s">S/N: ${maskSerial(c.obj.serialNumber)} · ${c.obj.productionDate ?? '未知'}年</div></div>
+        <div class="stat"><div class="k">型号 / 序列号</div><div class="v">${escHtml(c.obj.name || '未知')}</div><div class="s">S/N: ${escHtml(maskSerial(c.obj.serialNumber, c.obj.partNumber))} · ${escHtml(c.obj.productionDate ?? '未知')}年</div></div>
         <div class="stat"><div class="k">左右单元配对</div><div class="v">1 kHz 差 ${c.diff1k.toFixed(2)} dB</div><div class="s">全频最大 ${c.maxLrDiff.toFixed(2)} dB @ ${Math.round(c.maxLrFreq)} Hz</div></div>
         <div class="stat"><div class="k">200 Hz 个体偏差</div><div class="v">${bStr}</div><div class="s">以 1 kHz 归一化，相对官方标准样机</div></div>
         <div class="stat"><div class="k">全频分离校验</div><div class="v">${c.maxStdErr.toExponential(1)} dB</div><div class="s">PCM24 安全衰减：完整 ${db(c.safeFull).toFixed(1)} / 个体 ${db(c.safeUnit).toFixed(1)} dB</div></div>
@@ -895,7 +905,7 @@
       entries.forEach((o, i) => {
         const opt = document.createElement('option');
         opt.value = i;
-        opt.textContent = `${o.name || '未知'} / ${maskSerial(o.serialNumber)}`;
+        opt.textContent = `${o.name || '未知'} / ${maskSerial(o.serialNumber, o.partNumber)}`;
         sel.appendChild(opt);
       });
       $('controls').hidden = false;
